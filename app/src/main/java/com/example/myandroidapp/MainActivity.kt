@@ -1,83 +1,171 @@
 package com.example.myandroidapp
-
 import android.content.Context
-import android.graphics.*
-import android.hardware.*
+import android.graphics.Color
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.os.Bundle
+import android.view.Gravity
 import android.view.View
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import kotlin.math.abs
-import kotlin.random.Random
-
 class MainActivity : AppCompatActivity(), SensorEventListener {
-    private lateinit var sm: SensorManager
-    private var gyro: Sensor? = null
-    private lateinit var view: SnowView
-
+    private lateinit var sensorManager: SensorManager
+    private var gyroscope: Sensor? = null
+    private lateinit var textStatus: TextView
+    private lateinit var textValues: TextView
+    private lateinit var marker: View
+    private lateinit var arena: FrameLayout
+    private var offsetX = 0f
+    private var offsetY = 0f
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        sm = getSystemService(Context.SENSOR_SERVICE) as SensorManager
-        gyro = sm.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
-        view = SnowView(this)
-        setContentView(view)
-    }
-
+        sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        gyroscope = sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
+        textStatus = TextView(this).apply {
+            text = if (gyroscope != null) "Гироскоп найден" else "Гироскоп отсутствует на устройстве"
+            textSize = 18f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER }
+        textValues = TextView(this).apply {
+            text = "X: 0.00 | Y: 0.00 | Z: 0.00 рад/с"
+            textSize = 16f
+            setTextColor(Color.LTGRAY)
+            gravity = Gravity.CENTER }
+        val infoPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(24, 32, 24, 24)
+            addView(textStatus)
+            addView(textValues) }
+        marker = View(this).apply {
+            setBackgroundColor(Color.parseColor("#448AFF"))
+            layoutParams = FrameLayout.LayoutParams(90, 90, Gravity.CENTER)
+        }
+        arena = FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+            addView(marker) }
+        val rootLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.parseColor("#121212"))
+            addView(infoPanel)
+            addView(arena) }
+        setContentView(rootLayout) }
     override fun onResume() {
         super.onResume()
-        gyro?.let { sm.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
-    }
-
+        gyroscope?.let {
+            sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) } }
     override fun onPause() {
         super.onPause()
-        sm.unregisterListener(this)
+        sensorManager.unregisterListener(this) }
+    override fun onSensorChanged(event: SensorEvent?) {
+        if (event == null || event.sensor.type != Sensor.TYPE_GYROSCOPE) return
+        val rx = event.values[0] // вращение вокруг оси X (наклон вперед/назад)
+        val ry = event.values[1] // вращение вокруг оси Y (наклон влево/вправо)
+        val rz = event.values[2] // вращение вокруг оси Z (поворот в плоскости экрана)
+        textValues.text = String.format(
+            "X: %.2f | Y: %.2f | Z: %.2f рад/с", rx, ry, rz)
+        // Отсекаем мелкий шум датчика в состоянии покоя
+        val stepX = if (abs(ry) > 0.05f) -ry * 18f else 0f
+        val stepY = if (abs(rx) > 0.05f) -rx * 18f else 0f
+        val maxX = ((arena.width - marker.width) / 2f).coerceAtLeast(0f)
+        val maxY = ((arena.height - marker.height) / 2f).coerceAtLeast(0f)
+        offsetX = (offsetX + stepX).coerceIn(-maxX, maxX)
+        offsetY = (offsetY + stepY).coerceIn(-maxY, maxY)
+        marker.translationX = offsetX
+        marker.translationY = offsetY
     }
 
-    override fun onSensorChanged(e: SensorEvent?) {
-        e ?: return
-        view.shake = (view.shake + (abs(e.values[0]) + abs(e.values[1]) + abs(e.values[2])) * 1.5f)
-            .coerceAtMost(20f)
-        view.wind = (e.values[1] * -4f).coerceIn(-12f, 12f)
+    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
+        // При необходимости можно отслеживать точность датчика (SensorManager.SENSOR_STATUS_*)
     }
-
-    override fun onAccuracyChanged(s: Sensor?, a: Int) = Unit
-}
-
-private class SnowView(context: Context) : View(context) {
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
-    private var bg: Bitmap? = null
-    private val flakes = FloatArray(60 * 3) { i -> // [x, y, speed] на каждую снежинку
-        when (i % 3) {
-            0 -> Random.nextFloat() * 1080f
-            1 -> Random.nextFloat() * 1920f
-            else -> Random.nextFloat() * 4f + 2f
+}package com.example.myandroidapp
+import android.content.Context
+import android.graphics.Color
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.os.Bundle
+import android.view.Gravity
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+import kotlin.math.abs
+class MainActivity : AppCompatActivity(), SensorEventListener {
+    private lateinit var sensorManager: SensorManager
+    private var gyroscope: Sensor? = null
+    private lateinit var textStatus: TextView
+    private lateinit var textValues: TextView
+    private lateinit var marker: View
+    private lateinit var arena: FrameLayout
+    private var offsetX = 0f
+    private var offsetY = 0f
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        gyroscope = sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
+        textStatus = TextView(this).apply {
+            text = if (gyroscope != null) "Гироскоп найден" else "Гироскоп отсутствует на устройстве"
+            textSize = 18f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER }
+        textValues = TextView(this).apply {
+            text = "X: 0.00 | Y: 0.00 | Z: 0.00 рад/с"
+            textSize = 16f
+            setTextColor(Color.LTGRAY)
+            gravity = Gravity.CENTER }
+        val infoPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(24, 32, 24, 24)
+            addView(textStatus)
+            addView(textValues) }
+        marker = View(this).apply {
+            setBackgroundColor(Color.parseColor("#448AFF"))
+            layoutParams = FrameLayout.LayoutParams(90, 90, Gravity.CENTER)
         }
+        arena = FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+            addView(marker) }
+        val rootLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.parseColor("#121212"))
+            addView(infoPanel)
+            addView(arena) }
+        setContentView(rootLayout) }
+    override fun onResume() {
+        super.onResume()
+        gyroscope?.let {
+            sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) } }
+    override fun onPause() {
+        super.onPause()
+        sensorManager.unregisterListener(this) }
+    override fun onSensorChanged(event: SensorEvent?) {
+        if (event == null || event.sensor.type != Sensor.TYPE_GYROSCOPE) return
+        val rx = event.values[0] // вращение вокруг оси X (наклон вперед/назад)
+        val ry = event.values[1] // вращение вокруг оси Y (наклон влево/вправо)
+        val rz = event.values[2] // вращение вокруг оси Z (поворот в плоскости экрана)
+        textValues.text = String.format(
+            "X: %.2f | Y: %.2f | Z: %.2f рад/с", rx, ry, rz)
+        // Отсекаем мелкий шум датчика в состоянии покоя
+        val stepX = if (abs(ry) > 0.05f) -ry * 18f else 0f
+        val stepY = if (abs(rx) > 0.05f) -rx * 18f else 0f
+        val maxX = ((arena.width - marker.width) / 2f).coerceAtLeast(0f)
+        val maxY = ((arena.height - marker.height) / 2f).coerceAtLeast(0f)
+        offsetX = (offsetX + stepX).coerceIn(-maxX, maxX)
+        offsetY = (offsetY + stepY).coerceIn(-maxY, maxY)
+        marker.translationX = offsetX
+        marker.translationY = offsetY
     }
-    var wind = 0f
-    var shake = 0f
 
-    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
-        super.onSizeChanged(w, h, ow, oh)
-        if (w > 0 && h > 0 && bg == null) {
-            val raw = BitmapFactory.decodeResource(resources, R.drawable.pong_bg)
-            bg = Bitmap.createScaledBitmap(raw, w, h, true)
-        }
-    }
-
-    override fun onDraw(canvas: Canvas) {
-        super.onDraw(canvas)
-        bg?.let { canvas.drawBitmap(it, 0f, 0f, null) } ?: canvas.drawColor(Color.BLACK)
-
-        shake *= 0.92f
-        for (i in flakes.indices step 3) {
-            val jitterX = if (shake > 0.3f) (Random.nextFloat() - 0.5f) * shake * 2f else 0f
-            val jitterY = if (shake > 0.3f) (Random.nextFloat() - 0.5f) * shake else 0f
-
-            flakes[i] = (flakes[i] + wind + jitterX + width) % width
-            flakes[i + 1] += flakes[i + 2] + jitterY
-            if (flakes[i + 1] > height) flakes[i + 1] = -10f
-
-            canvas.drawCircle(flakes[i], flakes[i + 1], 7f, paint)
-        }
-        postInvalidateOnAnimation()
+    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
+        // При необходимости можно отслеживать точность датчика (SensorManager.SENSOR_STATUS_*)
     }
 }
